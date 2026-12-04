@@ -2,7 +2,7 @@ import type { NextRequest } from "next/server";
 
 import { forwardDownload } from "@/lib/api/download";
 
-const ALLOWED = ["q", "health_facility_id", "status", "risk_level", "mark", "micro_network_id", "age_group", "insurance", "controls", "missed", "due_from", "due_to", "created_from", "created_to", "delimiter"];
+const ALLOWED = ["q", "health_facility_id", "status", "risk_level", "mark", "micro_network_id", "age_group", "insurance", "controls", "missed", "due_from", "due_to", "created_from", "created_to", "trimester", "appointment", "province", "district", "source", "clinical", "delimiter"];
 
 export async function GET(request: NextRequest) {
   const params = new URLSearchParams();

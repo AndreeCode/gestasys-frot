@@ -39,3 +39,11 @@ export async function createFacility(input: FacilityInput) {
 export async function updateFacility(facilityId: string, input: Partial<FacilityInput>) {
   return backend<HealthFacility>(`/health-facilities/${id(facilityId)}`, { method: "PUT", body: input });
 }
+
+export async function deleteMicroNetwork(networkId: string) {
+  return backend<null>(`/micro-networks/${id(networkId)}`, { method: "DELETE" });
+}
+
+export async function deleteFacility(facilityId: string) {
+  return backend<null>(`/health-facilities/${id(facilityId)}`, { method: "DELETE" });
+}

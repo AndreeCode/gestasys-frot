@@ -26,6 +26,7 @@ import {
 import type { AuditLog, ClinicalSection, HealthFacility, Pregnancy, PrenatalControl, PrenatalControlInput } from "@/lib/api/types";
 import { formatDate, formatDateTime, gestationalAge, todayISO } from "@/lib/format";
 import { AuditDetail, AuditTable } from "./audit";
+import { MinsaRecordForm } from "./minsa-record-form";
 import { RecordForm } from "./record-form";
 import { useSession } from "./session";
 
@@ -216,6 +217,7 @@ export function RecordDetail({
   const { run, pending } = useBackendAction();
   const { data, error, loading, reload } = useBackendQuery(`detail:${pregnancyId}`, () => loadPregnancyDetail(pregnancyId));
   const [editing, setEditing] = useState(false);
+  const [editingMinsa, setEditingMinsa] = useState(false);
   const [controlForm, setControlForm] = useState<PrenatalControl | "new" | null>(null);
 
   const refresh = () => {
@@ -237,6 +239,20 @@ export function RecordDetail({
   }
 
   const record = data?.pregnancy;
+
+  if (editingMinsa && record) {
+    return (
+      <MinsaRecordForm
+        pregnancyId={record.id}
+        facilities={facilities}
+        onClose={() => setEditingMinsa(false)}
+        onSaved={() => {
+          setEditingMinsa(false);
+          refresh();
+        }}
+      />
+    );
+  }
 
   if (editing && record) {
     return (
@@ -296,6 +312,11 @@ export function RecordDetail({
                   {can("pregnancy.put") && (
                     <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
                       <Pencil /> Editar
+                    </Button>
+                  )}
+                  {can("pregnancy.put") && (
+                    <Button variant="outline" size="sm" onClick={() => setEditingMinsa(true)}>
+                      <FileSpreadsheet /> Editar ficha MINSA
                     </Button>
                   )}
                   {can("pregnancy.delete") && (
@@ -450,6 +471,13 @@ export function RecordDetail({
           </TabsContent>
 
           <TabsContent value="clinical">
+            {can("pregnancy.put") && (
+              <div className="mb-3 flex justify-end">
+                <Button variant="outline" size="sm" onClick={() => setEditingMinsa(true)}>
+                  <Pencil /> Editar ficha MINSA
+                </Button>
+              </div>
+            )}
             <ClinicalData sections={record.clinical_data} />
           </TabsContent>
 

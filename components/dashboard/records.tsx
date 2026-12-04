@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronRight, Download, FileSpreadsheet, List, Pencil, Plus, Save, Search, SlidersHorizontal, Table2, Undo2, X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { RiskBadge, StatusBadge } from "@/components/common/badges";
 import { EmptyState, ErrorState, LoadingState, Pagination } from "@/components/common/feedback";
@@ -13,9 +13,9 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useNotify } from "@/components/common/toast";
 import { useBackendQuery } from "@/hooks/use-backend";
-import { loadMinsaView, loadRecords, updateMinsaCells } from "@/lib/actions/pregnancies";
+import { loadLocations, loadMinsaView, loadRecords, updateMinsaCells } from "@/lib/actions/pregnancies";
 import type { MinsaRow, MinsaView, PregnancyFilters, PregnancyStatus } from "@/lib/api/types";
-import { RISK_LABELS, STATUS_LABELS, formatDate, formatDateTime, gestationalAge } from "@/lib/format";
+import { RISK_LABELS, STATUS_LABELS, formatDate, formatDateTime, gestationalAge, todayISO } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { ColorLegend, MinsaSheet, SectionPicker, type Drafts } from "./minsa-sheet";
 import { ColorMark } from "@/components/common/color-mark";
@@ -26,6 +26,55 @@ import { RecordStats } from "./record-stats";
 import { useSession } from "./session";
 
 const LIMIT = 25;
+
+const AGE_LABELS = { teen: "Adolescente (< 18)", adult: "18 a 35 años", older: "Mayor de 35" } as const;
+const CONTROL_LABELS = { none: "Sin APN", lt6: "1 a 5 APN", gte6: "6 o más APN" } as const;
+const TRIMESTER_LABELS = { "1": "1er trimestre", "2": "2do trimestre", "3": "3er trimestre", unknown: "Sin FUM" } as const;
+const APPOINTMENT_LABELS = { today: "Cita hoy", week: "Cita en 7 días", none: "Sin cita programada" } as const;
+const SOURCE_LABELS = { manual: "Registrada en el sistema", import: "Importada del Excel" } as const;
+const CLINICAL_LABELS = {
+  no_lab: "Sin I batería de laboratorio",
+  no_ultrasound: "Sin ecografía",
+  no_vaccines: "Sin vacunas",
+  no_birth_plan: "Sin plan de parto",
+  no_dental: "Sin control odontológico",
+  anemia: "Con control de anemia",
+} as const;
+
+function plusDays(iso: string, days: number) {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+function FilterSelect<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+  all = "Todos",
+}: {
+  label: string;
+  value: string | undefined;
+  options: Record<T, string> | readonly string[];
+  onChange: (value: T | undefined) => void;
+  all?: string;
+}) {
+  const entries: [string, string][] = Array.isArray(options) ? options.map((o) => [o, o]) : Object.entries(options);
+  return (
+    <label className="grid gap-1 text-xs font-medium text-muted-foreground">
+      {label}
+      <NativeSelect className="w-full" value={value ?? ""} onChange={(e) => onChange((e.target.value || undefined) as T | undefined)}>
+        <NativeSelectOption value="">{all}</NativeSelectOption>
+        {entries.map(([v, text]) => (
+          <NativeSelectOption key={v} value={v}>
+            {text}
+          </NativeSelectOption>
+        ))}
+      </NativeSelect>
+    </label>
+  );
+}
 
 function MinsaPanel({
   filters,
@@ -249,6 +298,18 @@ export function Records() {
   const [mode, setMode] = useState<"list" | "minsa">("list");
   const [sections, setSections] = useState<string[] | null>(null);
   const [moreFilters, setMoreFilters] = useState(false);
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      const target = event.target as HTMLElement;
+      if (event.key !== "/" || target.closest("input, textarea, select, [contenteditable], [role=dialog]")) return;
+      event.preventDefault();
+      searchRef.current?.focus();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -258,6 +319,27 @@ export function Records() {
   }, [search]);
 
   const { data, error, loading, reload } = useBackendQuery(JSON.stringify(filters), () => loadRecords(filters));
+  const locations = useBackendQuery("pregnancy-locations", loadLocations).data;
+  const today = todayISO();
+  const in30 = plusDays(today, 30);
+
+  /** Atajos de un clic (se combinan con el resto de filtros; otro clic los quita). */
+  const quick: { label: string; on: boolean; patch: PregnancyFilters; off: PregnancyFilters }[] = [
+    { label: "Alto riesgo", on: filters.risk_level === "high", patch: { risk_level: "high" }, off: { risk_level: undefined } },
+    { label: "Inasistentes", on: Boolean(filters.missed), patch: { missed: true }, off: { missed: undefined } },
+    { label: "Citas hoy", on: filters.appointment === "today", patch: { appointment: "today" }, off: { appointment: undefined } },
+    { label: "Citas esta semana", on: filters.appointment === "week", patch: { appointment: "week" }, off: { appointment: undefined } },
+    {
+      label: "Partos en 30 días",
+      on: filters.due_from === today && filters.due_to === in30,
+      patch: { due_from: today, due_to: in30 },
+      off: { due_from: undefined, due_to: undefined },
+    },
+    { label: "3er trimestre", on: filters.trimester === "3", patch: { trimester: "3" }, off: { trimester: undefined } },
+    { label: "Adolescentes", on: filters.age_group === "teen", patch: { age_group: "teen" }, off: { age_group: undefined } },
+    { label: "Sin APN", on: filters.controls === "none", patch: { controls: "none" }, off: { controls: undefined } },
+    { label: "Con anemia", on: filters.clinical === "anemia", patch: { clinical: "anemia" }, off: { clinical: undefined } },
+  ];
   const update = (patch: PregnancyFilters) => setFilters((f) => ({ ...f, ...patch, offset: 0 }));
   const scope = profile.health_facility_id;
   const facilities = (data?.facilities ?? []).filter(
@@ -273,9 +355,84 @@ export function Records() {
     Object.entries(active).map(([k, v]) => [k, v === undefined || v === "" ? undefined : String(v)]),
   ) as Record<string, string | undefined>;
   const activeCount = Object.values(exportFields).filter(Boolean).length;
-  const extraCount = ["micro_network_id", "age_group", "insurance", "controls", "missed", "due_from", "due_to", "created_from", "created_to"].filter(
+  const extraCount = [
+    "micro_network_id",
+    "age_group",
+    "insurance",
+    "controls",
+    "missed",
+    "due_from",
+    "due_to",
+    "created_from",
+    "created_to",
+    "trimester",
+    "appointment",
+    "province",
+    "district",
+    "source",
+    "clinical",
+  ].filter(
     (k) => exportFields[k],
   ).length;
+
+  const districtOptions = [
+    ...new Set(
+      (locations?.districts ?? []).filter((d) => !filters.province || !d.province || d.province === filters.province).map((d) => d.district),
+    ),
+  ].sort();
+
+  /** Texto de cada filtro activo, para mostrarlo como etiqueta con su X. */
+  function chipLabel(key: string, value: string): string | null {
+    switch (key) {
+      case "q":
+        return `«${value}»`;
+      case "health_facility_id":
+        return data?.facilities.find((f) => f.id === value)?.name ?? "Sede";
+      case "micro_network_id":
+        return networks.find((n) => n.id === value)?.name ?? "Microred";
+      case "status":
+        return STATUS_LABELS[value as PregnancyStatus] ?? value;
+      case "risk_level":
+        return `Riesgo ${RISK_LABELS[value as keyof typeof RISK_LABELS]?.toLowerCase() ?? value}`;
+      case "mark":
+        return value === "any" ? "Pintadas" : value === "none" ? "Sin color" : "Un color";
+      case "age_group":
+        return AGE_LABELS[value as keyof typeof AGE_LABELS] ?? value;
+      case "controls":
+        return CONTROL_LABELS[value as keyof typeof CONTROL_LABELS] ?? value;
+      case "trimester":
+        return TRIMESTER_LABELS[value as keyof typeof TRIMESTER_LABELS] ?? value;
+      case "appointment":
+        return APPOINTMENT_LABELS[value as keyof typeof APPOINTMENT_LABELS] ?? value;
+      case "source":
+        return SOURCE_LABELS[value as keyof typeof SOURCE_LABELS] ?? value;
+      case "clinical":
+        return CLINICAL_LABELS[value as keyof typeof CLINICAL_LABELS] ?? value;
+      case "missed":
+        return "Inasistentes";
+      case "insurance":
+        return `Seguro ${value}`;
+      case "province":
+        return `Provincia ${value}`;
+      case "district":
+        return `Distrito ${value}`;
+      case "due_from":
+        return `FPP desde ${formatDate(value)}`;
+      case "due_to":
+        return `FPP hasta ${formatDate(value)}`;
+      case "created_from":
+        return `Registrada desde ${formatDate(value)}`;
+      case "created_to":
+        return `Registrada hasta ${formatDate(value)}`;
+      default:
+        return null;
+    }
+  }
+
+  function removeFilter(key: string) {
+    if (key === "q") setSearch("");
+    update({ [key]: undefined } as PregnancyFilters);
+  }
 
   function clearFilters() {
     setSearch("");
@@ -358,17 +515,54 @@ export function Records() {
             </div>
           }
         />
-        <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_auto_auto_auto_auto_auto]">
-          <div className="relative sm:col-span-2 lg:col-span-1">
-            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+        <div className="mb-3">
+          <div className="relative">
+            <Search className="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-muted-foreground" />
             <Input
-              aria-label="Buscar registros"
-              placeholder="Buscar por nombre, DNI, código, historia clínica o celular..."
+              ref={searchRef}
+              type="search"
+              aria-label="Buscar gestante por DNI o nombre"
+              placeholder="Buscar gestante por DNI o nombre (en cualquier orden, con o sin tildes)…"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              className="pl-9"
+              onKeyDown={(event) => event.key === "Escape" && setSearch("")}
+              className="h-11 pr-24 pl-11 text-base [&::-webkit-search-cancel-button]:hidden"
             />
+            <div className="absolute top-1/2 right-2 flex -translate-y-1/2 items-center gap-1">
+              {search ? (
+                <Button variant="ghost" size="icon-sm" aria-label="Limpiar búsqueda" onClick={() => setSearch("")}>
+                  <X />
+                </Button>
+              ) : (
+                <kbd className="hidden rounded border bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground sm:inline">/</kbd>
+              )}
+            </div>
           </div>
+          <p className="mt-1.5 text-xs text-muted-foreground">
+            {filters.q
+              ? loading
+                ? "Buscando…"
+                : `${page?.total ?? 0} ${page?.total === 1 ? "resultado" : "resultados"} para «${filters.q}» · también busca por código, historia clínica o celular`
+              : `Busca en la lista y en el formato MINSA. Ej.: 70234567 · quispe maría · EMB-2026 · atajo «/»`}
+          </p>
+        </div>
+        <div className="mb-3 flex flex-wrap gap-1.5" aria-label="Filtros rápidos">
+          {quick.map((chip) => (
+            <button
+              key={chip.label}
+              type="button"
+              aria-pressed={chip.on}
+              onClick={() => update(chip.on ? chip.off : chip.patch)}
+              className={cn(
+                "h-7 rounded-full border px-3 text-xs font-medium transition-colors",
+                chip.on ? "border-primary bg-primary text-primary-foreground" : "bg-card text-muted-foreground hover:bg-muted hover:text-foreground",
+              )}
+            >
+              {chip.label}
+            </button>
+          ))}
+        </div>
+        <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-[repeat(5,auto)] lg:justify-start">
           <NativeSelect
             className="w-full lg:w-48"
             aria-label="Filtrar por sede"
@@ -497,6 +691,18 @@ export function Records() {
               Registrada hasta
               <Input type="date" value={filters.created_to ?? ""} onChange={(e) => update({ created_to: e.target.value || undefined })} />
             </label>
+            <FilterSelect label="Trimestre (embarazo en curso)" value={filters.trimester} options={TRIMESTER_LABELS} all="Todos" onChange={(trimester) => update({ trimester })} />
+            <FilterSelect label="Próxima cita" value={filters.appointment} options={APPOINTMENT_LABELS} all="Cualquiera" onChange={(appointment) => update({ appointment })} />
+            <FilterSelect
+              label="Provincia"
+              value={filters.province}
+              options={locations?.provinces ?? []}
+              all="Todas"
+              onChange={(province) => update({ province, district: undefined })}
+            />
+            <FilterSelect label="Distrito" value={filters.district} options={districtOptions} all="Todos" onChange={(district) => update({ district })} />
+            <FilterSelect label="Pendientes de la ficha MINSA" value={filters.clinical} options={CLINICAL_LABELS} all="Sin filtro" onChange={(clinical) => update({ clinical })} />
+            <FilterSelect label="Origen del registro" value={filters.source} options={SOURCE_LABELS} all="Todos" onChange={(source) => update({ source })} />
             <label className="flex items-center gap-2 text-sm sm:col-span-2">
               <input
                 type="checkbox"
@@ -509,10 +715,26 @@ export function Records() {
           </div>
         )}
         {activeCount > 0 && (
-          <div className="mb-4 flex items-center gap-2 text-xs text-muted-foreground">
-            {activeCount} {activeCount === 1 ? "filtro activo" : "filtros activos"}
-            <button className="inline-flex items-center gap-1 font-medium text-primary hover:underline" onClick={clearFilters}>
-              <X className="size-3" /> Limpiar todo
+          <div className="mb-4 flex flex-wrap items-center gap-1.5 text-xs">
+            <span className="text-muted-foreground">Filtrando por:</span>
+            {Object.entries(exportFields).map(([key, value]) => {
+              const label = value ? chipLabel(key, value) : null;
+              return label ? (
+                <span key={key} className="inline-flex h-6 items-center gap-1 rounded-full bg-accent pr-1 pl-2.5 font-medium text-accent-foreground">
+                  {label}
+                  <button
+                    type="button"
+                    aria-label={`Quitar filtro ${label}`}
+                    className="grid size-4 place-items-center rounded-full hover:bg-foreground/10"
+                    onClick={() => removeFilter(key)}
+                  >
+                    <X className="size-3" />
+                  </button>
+                </span>
+              ) : null;
+            })}
+            <button className="ml-1 inline-flex items-center gap-1 font-medium text-primary hover:underline" onClick={clearFilters}>
+              Limpiar todo
             </button>
           </div>
         )}
@@ -533,7 +755,13 @@ export function Records() {
         {mode === "minsa" ? null : loading && !page ? (
           <LoadingState />
         ) : page && page.items.length === 0 ? (
-          <EmptyState text="No hay registros que coincidan con los filtros." />
+          <EmptyState
+            text={
+              filters.q
+                ? `No se encontró ninguna gestante con «${filters.q}». Prueba solo con el DNI o con un apellido.`
+                : "No hay registros que coincidan con los filtros."
+            }
+          />
         ) : page ? (
           <>
             <div className="overflow-hidden rounded-lg border">

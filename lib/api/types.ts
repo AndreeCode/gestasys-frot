@@ -178,6 +178,15 @@ export type PregnancyFilters = {
   due_to?: string;
   created_from?: string;
   created_to?: string;
+  /** Trimestre actual según la FUM (solo embarazos en curso); "unknown" = sin FUM. */
+  trimester?: "1" | "2" | "3" | "unknown" | "";
+  /** Próxima cita: hoy, en los próximos 7 días o sin cita programada. */
+  appointment?: "today" | "week" | "none" | "";
+  province?: string;
+  district?: string;
+  source?: "manual" | "import" | "";
+  /** Pendientes de la ficha MINSA (sin batería, ecografía...) o con control de anemia. */
+  clinical?: "no_lab" | "no_ultrasound" | "no_vaccines" | "no_birth_plan" | "no_dental" | "anemia" | "";
   limit?: number;
   offset?: number;
 };
@@ -313,7 +322,8 @@ export type BackupStatus = {
   auto_enabled: boolean;
   schedule: string;
   next_run_at: string | null;
-  keep: number;
+  /** Retención de los automáticos: último de cada día / semana / mes. */
+  keep: { daily: number; weekly: number; monthly: number };
   pg_dump_available: boolean;
   running: boolean;
   total_size_bytes: number;
@@ -410,7 +420,16 @@ export type MinsaView = {
   offset: number;
 };
 
-export type MinsaRow = { id: string; code: string; keys: string[]; row: string[]; fills: (string | null)[] };
+export type MinsaRow = {
+  id: string;
+  code: string;
+  keys: string[];
+  row: string[];
+  fills: (string | null)[];
+  first_names?: string;
+  last_names?: string;
+  health_facility_id?: string | null;
+};
 
 export type ReportIndicator = {
   id: string;
@@ -479,3 +498,5 @@ export type TemplateColumn = {
   aliases: string[];
   builtin: boolean;
 };
+
+export type Locations = { provinces: string[]; districts: { province: string | null; district: string }[] };

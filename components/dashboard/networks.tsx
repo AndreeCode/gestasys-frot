@@ -1,6 +1,6 @@
 "use client";
 
-import { Building2, ClipboardList, Network, Pencil, Plus, Users } from "lucide-react";
+import { Building2, ClipboardList, Network, Pencil, Plus, Trash, Users } from "lucide-react";
 import { useMemo, useState, type FormEvent } from "react";
 
 import { Pill } from "@/components/common/badges";
@@ -14,9 +14,18 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useBackendAction, useBackendQuery } from "@/hooks/use-backend";
-import { createFacility, createMicroNetwork, loadNetworks, updateFacility, updateMicroNetwork } from "@/lib/actions/networks";
+import {
+  createFacility,
+  createMicroNetwork,
+  deleteFacility,
+  deleteMicroNetwork,
+  loadNetworks,
+  updateFacility,
+  updateMicroNetwork,
+} from "@/lib/actions/networks";
 import type { HealthFacility, MicroNetwork } from "@/lib/api/types";
 import { formatNumber } from "@/lib/format";
+import { PROVINCES, districtsOf, matchProvince } from "@/lib/ubigeo";
 import { useSession } from "./session";
 
 const CATEGORIES = ["Puesto de Salud", "Centro de Salud", "Hospital"];
@@ -85,6 +94,7 @@ function FacilityForm({
   onSaved: () => void;
 }) {
   const { run, pending } = useBackendAction();
+  const [province, setProvince] = useState(matchProvince(facility?.province ?? "") ?? facility?.province ?? "Huamanga");
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -136,10 +146,23 @@ function FacilityForm({
             </NativeSelect>
           </Field>
           <Field label="Provincia">
-            <Input name="province" maxLength={100} defaultValue={facility?.province ?? ""} placeholder="Huamanga" />
+            <NativeSelect className="w-full" name="province" value={province} onChange={(e) => setProvince(e.target.value)}>
+              <NativeSelectOption value="">—</NativeSelectOption>
+              {PROVINCES.map((p) => (
+                <NativeSelectOption key={p} value={p}>
+                  {p}
+                </NativeSelectOption>
+              ))}
+              {province && !matchProvince(province) && <NativeSelectOption value={province}>{province}</NativeSelectOption>}
+            </NativeSelect>
           </Field>
           <Field label="Distrito">
-            <Input name="district" maxLength={100} defaultValue={facility?.district ?? ""} />
+            <Input name="district" list="facility-districts" maxLength={100} defaultValue={facility?.district ?? ""} placeholder="Elige o escribe" />
+            <datalist id="facility-districts">
+              {districtsOf(province).map((d) => (
+                <option key={d} value={d} />
+              ))}
+            </datalist>
           </Field>
         </FormGrid>
         <FormActions>
@@ -164,6 +187,25 @@ export function Networks() {
   const { can } = useSession();
   const { data, error, loading, reload } = useBackendQuery("networks", loadNetworks);
   const [editing, setEditing] = useState<Editing>(null);
+  const { run, pending } = useBackendAction();
+
+  async function removeNetwork(network: MicroNetwork) {
+    const used = network.facility_count || network.user_count || network.pregnancy_count;
+    const msg = used
+      ? `${network.name} tiene establecimientos o usuarios: se desactivará en lugar de eliminarse. ¿Continuar?`
+      : `¿Eliminar la microred ${network.name}?`;
+    if (!window.confirm(msg)) return;
+    if (await run(deleteMicroNetwork(network.id))) reload();
+  }
+
+  async function removeFacility(facility: HealthFacility) {
+    const msg =
+      facility.pregnancy_count || facility.user_count
+        ? `${facility.name} tiene gestantes o usuarios: se desactivará en lugar de eliminarse. ¿Continuar?`
+        : `¿Eliminar el establecimiento ${facility.name}?`;
+    if (!window.confirm(msg)) return;
+    if (await run(deleteFacility(facility.id))) reload();
+  }
 
   const groups = useMemo(() => {
     if (!data) return [];
@@ -244,6 +286,17 @@ export function Networks() {
                     <Pencil /> Editar
                   </Button>
                 )}
+                {network && network.active && can("micro_network.delete") && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                    disabled={pending}
+                    onClick={() => removeNetwork(network)}
+                  >
+                    <Trash /> Eliminar
+                  </Button>
+                )}
                 {network && can("health_facility.post") && (
                   <Button variant="outline" size="sm" onClick={() => setEditing({ kind: "facility", networkId: network.id })}>
                     <Plus /> EE.SS.
@@ -283,11 +336,26 @@ export function Networks() {
                         <TableCell className="text-right tabular-nums">{formatNumber(f.pregnancy_count)}</TableCell>
                         <TableCell className="text-right tabular-nums">{formatNumber(f.user_count)}</TableCell>
                         <TableCell className="text-right">
-                          {can("health_facility.put") && (
-                            <Button variant="ghost" size="icon-sm" title="Editar" onClick={() => setEditing({ kind: "facility", facility: f })}>
-                              <Pencil />
-                            </Button>
-                          )}
+                          <div className="flex justify-end gap-0.5">
+                            {can("health_facility.put") && (
+                              <Button variant="ghost" size="icon-sm" title="Editar" onClick={() => setEditing({ kind: "facility", facility: f })}>
+                                <Pencil />
+                              </Button>
+                            )}
+                            {f.active && can("health_facility.delete") && (
+                              <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                title="Eliminar"
+                                aria-label={`Eliminar ${f.name}`}
+                                className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                disabled={pending}
+                                onClick={() => removeFacility(f)}
+                              >
+                                <Trash />
+                              </Button>
+                            )}
+                          </div>
                         </TableCell>
                       </TableRow>
                     ))}

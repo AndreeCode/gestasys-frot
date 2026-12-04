@@ -116,7 +116,7 @@ export function Backups() {
               {status && !status.enabled
                 ? "Los backups están desactivados en el servidor (BACKUP_ENABLED=false)."
                 : status?.auto_enabled
-                  ? `Las copias automáticas se ejecutan todos los días a las ${status.schedule}; se conservan las últimas ${status.keep}.`
+                  ? `Las copias automáticas se ejecutan todos los días a las ${status.schedule}; se conserva la última de cada uno de los últimos ${status.keep.daily} días, ${status.keep.weekly} semanas y ${status.keep.monthly} meses; las demás se borran solas.`
                   : "Activa BACKUP_AUTO en el servidor para programar copias diarias."}
             </p>
             {status && (

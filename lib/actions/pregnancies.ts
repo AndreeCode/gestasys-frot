@@ -5,6 +5,7 @@ import type {
   ApiResult,
   AuditLog,
   HealthFacility,
+  Locations,
   MinsaRow,
   MinsaView,
   Page,
@@ -48,6 +49,11 @@ export async function loadRecords(filters: PregnancyFilters) {
     backend<{ id: string; name: string }[]>("/micro-networks", { query: { active: true } }),
   ]);
   return combine({ page, stats, facilities, networks: orEmpty(networks) });
+}
+
+/** Provincias y distritos que existen en los registros (para los filtros). */
+export async function loadLocations() {
+  return backend<Locations>("/pregnancies/locations");
 }
 
 export async function loadStats() {
@@ -119,6 +125,11 @@ export async function loadMinsaView(filters: PregnancyFilters, sections: string[
 /** Guarda las celdas editadas de una gestante en la vista MINSA; devuelve la fila recalculada. */
 export async function updateMinsaCells(pregnancyId: string, cells: Record<string, string>) {
   return backend<MinsaRow>(`/pregnancies/${id(pregnancyId)}/minsa`, { method: "PUT", body: { cells } });
+}
+
+/** Una gestante en el formato MINSA (para abrirla en el formulario de la ficha). */
+export async function loadMinsaRow(pregnancyId: string) {
+  return backend<MinsaRow>(`/pregnancies/${id(pregnancyId)}/minsa`);
 }
 
 /** Registro nuevo con las columnas del formato MINSA (datos, APN y ficha). */
