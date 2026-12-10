@@ -64,7 +64,7 @@ function NetworkForm({ network, onClose, onSaved }: { network?: MicroNetwork; on
             <Input name="code" maxLength={20} defaultValue={network?.code} placeholder="MR-BELEN" className="uppercase" />
           </Field>
           <Field label="Red de salud">
-            <Input name="network" maxLength={150} defaultValue={network?.network ?? "Red de Salud Huanta"} />
+            <Input name="network" maxLength={150} defaultValue={network?.network ?? "Red de Salud Huamanga"} />
           </Field>
         </FormGrid>
         <FormActions>
