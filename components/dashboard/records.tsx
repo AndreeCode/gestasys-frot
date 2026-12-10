@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, Download, FileSpreadsheet, List, Pencil, Plus, Save, Search, SlidersHorizontal, Table2, Undo2, X } from "lucide-react";
+import { ArrowRightLeft, ChevronRight, Download, FileSpreadsheet, List, Pencil, Plus, Save, Search, SlidersHorizontal, Table2, Undo2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { RiskBadge, StatusBadge } from "@/components/common/badges";
@@ -16,6 +16,7 @@ import { useBackendQuery } from "@/hooks/use-backend";
 import { loadLocations, loadMinsaView, loadRecords, updateMinsaCells } from "@/lib/actions/pregnancies";
 import type { MinsaRow, MinsaView, PregnancyFilters, PregnancyStatus } from "@/lib/api/types";
 import { RISK_LABELS, STATUS_LABELS, formatDate, formatDateTime, gestationalAge, todayISO } from "@/lib/format";
+import { INSURANCES } from "@/lib/minsa-fields";
 import { cn } from "@/lib/utils";
 import { ColorLegend, MinsaSheet, SectionPicker, type Drafts } from "./minsa-sheet";
 import { ColorMark } from "@/components/common/color-mark";
@@ -24,6 +25,7 @@ import { MinsaRecordForm } from "./minsa-record-form";
 import { RecordForm } from "./record-form";
 import { RecordStats } from "./record-stats";
 import { useSession } from "./session";
+import { TransferForm } from "./transfer-form";
 
 const LIMIT = 25;
 
@@ -294,7 +296,7 @@ export function Records() {
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState<PregnancyFilters>({ limit: LIMIT, offset: 0 });
   const [selected, setSelected] = useState<string | null>(null);
-  const [creating, setCreating] = useState<"minsa" | "simple" | null>(null);
+  const [creating, setCreating] = useState<"minsa" | "simple" | "transfer" | null>(null);
   const [mode, setMode] = useState<"list" | "minsa">("list");
   const [sections, setSections] = useState<string[] | null>(null);
   const [moreFilters, setMoreFilters] = useState(false);
@@ -452,6 +454,11 @@ export function Records() {
         action={
           can("pregnancy.post") && (
             <>
+              {can("pregnancy.put") && (
+                <Button size="lg" variant="outline" onClick={() => setCreating("transfer")} title="Ya fue registrada en otro establecimiento">
+                  <ArrowRightLeft /> Traer de otro EE.SS.
+                </Button>
+              )}
               <Button size="lg" variant="outline" onClick={() => setCreating("simple")} title="Solo los datos principales">
                 <Plus /> Registro simple
               </Button>
@@ -670,9 +677,11 @@ export function Records() {
               Seguro
               <NativeSelect className="w-full" value={filters.insurance ?? ""} onChange={(e) => update({ insurance: e.target.value || undefined })}>
                 <NativeSelectOption value="">Todos</NativeSelectOption>
-                <NativeSelectOption value="SIS">SIS</NativeSelectOption>
-                <NativeSelectOption value="ESSALUD">EsSalud</NativeSelectOption>
-                <NativeSelectOption value="Otro">Otro</NativeSelectOption>
+                {INSURANCES.map((value) => (
+                  <NativeSelectOption key={value} value={value}>
+                    {value}
+                  </NativeSelectOption>
+                ))}
               </NativeSelect>
             </label>
             <label className="grid gap-1 text-xs font-medium text-muted-foreground">
@@ -839,6 +848,17 @@ export function Records() {
       )}
       {creating === "simple" && (
         <RecordForm
+          facilities={facilities}
+          onClose={() => setCreating(null)}
+          onSaved={(saved) => {
+            setCreating(null);
+            reload();
+            setSelected(saved.id);
+          }}
+        />
+      )}
+      {creating === "transfer" && (
+        <TransferForm
           facilities={facilities}
           onClose={() => setCreating(null)}
           onSaved={(saved) => {

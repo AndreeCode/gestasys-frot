@@ -55,7 +55,7 @@ export function AuthLayout({
         <div>
           <BrandMark className="size-14 rounded-2xl [&_svg]:size-7" />
           <p className="mt-5 text-2xl font-semibold tracking-tight text-foreground">gestasys</p>
-          <p className="text-sm text-muted-foreground">Red de Salud Huamanga</p>
+          <p className="text-sm text-muted-foreground">Red de Salud Huanta</p>
         </div>
         <Hierarchy />
         <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -70,7 +70,7 @@ export function AuthLayout({
             <BrandMark className="size-11 [&_svg]:size-6" />
             <div className="leading-tight">
               <span className="block text-lg font-semibold tracking-tight">gestasys</span>
-              <span className="block text-xs text-muted-foreground">Red de Salud Huamanga</span>
+              <span className="block text-xs text-muted-foreground">Red de Salud Huanta</span>
             </div>
           </div>
           <Eyebrow>{eyebrow}</Eyebrow>

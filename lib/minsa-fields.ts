@@ -38,7 +38,8 @@ export const CONTRACEPTIVES = [
   "NINGUNO",
 ];
 export const BLOOD_GROUPS = ["O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-"];
-export const INSURANCES = ["SIS", "ESSALUD", "OTRO", "NINGUNO"];
+/** Tipos de seguro (el back normaliza variantes como "SIS" o "ES SALUD"). */
+export const INSURANCES = ["S.I.S", "ESSALUD", "SANIDAD F.A.P", "SANIDAD PNP", "NO REGISTRADO"];
 /** Otras formas de escribir cada opción en el Excel (las de 1 o 2 letras solo si son todo el contenido). */
 export const CHOICE_ALIASES: Record<string, string[]> = {
   "NO REACTIVO": ["NR", "N.R.", "NO REAC"],

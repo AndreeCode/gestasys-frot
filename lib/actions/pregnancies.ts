@@ -76,6 +76,11 @@ export async function createPregnancy(input: PregnancyInput) {
   return backend<Pregnancy>("/pregnancies", { method: "POST", body: input });
 }
 
+/** Trae a este EE.SS. el registro abierto de una gestante que se atendía en otro. */
+export async function transferPregnancy(input: { dni: string; birth_date: string; health_facility_id?: string }) {
+  return backend<Pregnancy>("/pregnancies/transfer", { method: "POST", body: input });
+}
+
 export async function updatePregnancy(pregnancyId: string, input: Partial<PregnancyInput>) {
   return backend<Pregnancy>(`/pregnancies/${id(pregnancyId)}`, { method: "PUT", body: input });
 }

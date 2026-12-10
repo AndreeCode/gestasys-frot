@@ -12,6 +12,7 @@ import { useBackendAction } from "@/hooks/use-backend";
 import { createPregnancy, updatePregnancy } from "@/lib/actions/pregnancies";
 import type { HealthFacility, Pregnancy, PregnancyInput, PregnancyStatus, RiskLevel } from "@/lib/api/types";
 import { RISK_LABELS, STATUS_LABELS } from "@/lib/format";
+import { INSURANCES } from "@/lib/minsa-fields";
 
 const text = (form: FormData, key: string) => {
   const value = String(form.get(key) ?? "").trim();
@@ -125,8 +126,8 @@ export function RecordForm({
             <Field label="Seguro">
               <NativeSelect className="w-full" name="insurance" defaultValue={record?.insurance ?? ""}>
                 <NativeSelectOption value="">—</NativeSelectOption>
-                {["SIS", "ESSALUD", "Otro", "Ninguno"]
-                  .concat(record?.insurance && !["SIS", "ESSALUD", "Otro", "Ninguno"].includes(record.insurance) ? [record.insurance] : [])
+                {INSURANCES
+                  .concat(record?.insurance && !INSURANCES.includes(record.insurance) ? [record.insurance] : [])
                   .map((value) => (
                     <NativeSelectOption key={value} value={value}>
                       {value}

@@ -1,4 +1,4 @@
-/** Provincias de Ayacucho (Red de Salud Huamanga) y distritos conocidos para sugerir; se puede escribir otro. */
+/** Provincias de Ayacucho (Red de Salud Huanta) y distritos conocidos para sugerir; se puede escribir otro. */
 export const PROVINCES = [
   "Huamanga",
   "Cangallo",
@@ -32,7 +32,7 @@ export const DISTRICTS: Record<string, string[]> = {
     "Tambillo",
     "Vinchos",
   ],
-  Huanta: ["Huanta", "Ayahuanco", "Canayre", "Chaca", "Huamanguilla", "Iguaín", "Llochegua", "Luricocha", "Pucacolpa", "Santillana", "Sivia", "Uchuraccay"],
+  Huanta: ["Huanta", "Ayahuanco", "Canayre", "Chaca", "Huamanguilla", "Iguaín", "Llochegua", "Luricocha", "Pucacolpa", "Putis", "Santillana", "Sivia", "Uchuraccay"],
 };
 
 function fold(text: string): string {
