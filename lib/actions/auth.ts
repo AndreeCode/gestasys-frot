@@ -6,7 +6,7 @@ import { forwardedHeaders } from "@/lib/api/forwarded";
 import { backend } from "@/lib/api/server";
 import type { Profile } from "@/lib/api/types";
 import { BACKEND_URL, parseSetCookie } from "@/lib/backend";
-import { DEVICE_COOKIE, SESSION_COOKIE } from "@/lib/cookie-names";
+import { DEVICE_COOKIE, SESSION_COOKIE, SESSION_COOKIE_DELETE } from "@/lib/cookie-names";
 
 const secure = process.env.NODE_ENV === "production";
 const SESSION_MAX_AGE = 60 * 60;
@@ -83,7 +83,7 @@ export async function logoutAction(): Promise<void> {
     cache: "no-store",
     signal: AbortSignal.timeout(15_000),
   }).catch(() => null);
-  cookieStore.delete(SESSION_COOKIE);
+  cookieStore.delete(SESSION_COOKIE_DELETE);
 }
 
 export async function meAction() {

@@ -4,7 +4,7 @@ import { BACKEND_URL } from "@/lib/backend";
 import { forwardedHeaders } from "@/lib/api/forwarded";
 import type { ApiResult, Page } from "@/lib/api/types";
 import { toQuery } from "@/lib/query";
-import { SESSION_COOKIE } from "@/lib/cookie-names";
+import { SESSION_COOKIE, SESSION_COOKIE_DELETE } from "@/lib/cookie-names";
 
 type Method = "GET" | "POST" | "PUT" | "DELETE";
 
@@ -47,7 +47,7 @@ export async function backend<T>(
 
   const payload = await res.json().catch(() => null);
   if (!res.ok) {
-    if (res.status === 401) (await cookies()).delete(SESSION_COOKIE);
+    if (res.status === 401) (await cookies()).delete(SESSION_COOKIE_DELETE);
     return { ok: false, status: res.status, error: payload?.msg ?? `Error ${res.status} del servidor` };
   }
   return { ok: true, data: payload?.data as T, msg: payload?.msg ?? "", meta: payload?.meta };
